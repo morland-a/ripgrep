@@ -417,11 +417,22 @@ impl LineBuffer {
             self.ensure_capacity()?;
             let oldend = self.end;
             while !self.free_buffer().is_empty() {
+                let freelen = self.free_buffer().len();
                 let readlen = rdr.read(self.free_buffer())?;
                 if readlen == 0 {
                     break;
                 }
                 self.end += readlen;
+                // If we got a short read, then stop trying to fill the
+                // buffer. A short read indicates that the reader doesn't
+                // have any more data to give us at this time. If we're
+                // reading from a slow pipe (e.g., `journalctl -f | rg
+                // --line-buffered`), then continuing to loop here will
+                // cause `read` to block waiting for more data, which
+                // defeats `--line-buffered`.
+                if readlen < freelen {
+                    break;
+                }
             }
 
             // Get a mutable view into the bytes we've just read. These are
