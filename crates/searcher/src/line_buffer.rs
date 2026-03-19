@@ -422,6 +422,17 @@ impl LineBuffer {
                     break;
                 }
                 self.end += readlen;
+                // If we've found a line terminator in the newly read bytes,
+                // stop reading. This is important for --line-buffered mode
+                // where we want to process lines as soon as they arrive from
+                // a streaming stdin (e.g. `journalctl -f`), rather than
+                // blocking until the entire free buffer is filled.
+                if self.buf[oldend..self.end]
+                    .find_byte(self.config.lineterm)
+                    .is_some()
+                {
+                    break;
+                }
             }
 
             // Get a mutable view into the bytes we've just read. These are
